@@ -103,4 +103,4 @@ The prefix shown is for the claude.ai Atlassian connector. If you installed Atla
 `mcp__claude_ai_Atlassian__executeWrite` is the official connector's generic write tool. Deny it too if you want *no* writes
 through the official connector. Note that this also blocks writes this connector doesn't cover (e.g. worklogs, JSM, Goals).
 
-**Claude Desktop**: Settings → Connectors → Atlassian. Turn off the same tools there.
+**Claude Desktop**: open the Atlassian plugin → **Permissions** tab and set these to **Blocked**: Create Jira issue, Edit Jira issue, Add or edit Jira issue comment, Create Confluence content, Update Confluence content. Leave the read tools allowed.
