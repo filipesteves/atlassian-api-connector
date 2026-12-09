@@ -107,6 +107,30 @@ describe("jira", () => {
     assert.deepEqual(res.linksBetweenTheseIssues, ["P-1 blocks P-2"]);
   });
 
+  it("transitions by target status name and reports before/after", async () => {
+    let status = "In Progress";
+    responder = (c) => {
+      if (c.url.pathname.endsWith("/transitions") && c.method === "GET")
+        return { body: { transitions: [{ id: "11", name: "Back to do", to: { name: "To Do" } }, { id: "31", name: "Finish", to: { name: "Done" } }] } };
+      if (c.url.pathname.endsWith("/transitions")) { status = "Done"; return { status: 204 }; }
+      return { body: { fields: { status: { name: status } } } };
+    };
+    const res = await jira.transitionIssue(client, { issueKey: "P-1", to: "done", comment: "closing" });
+    const post = calls.find((c) => c.method === "POST")!;
+    assert.deepEqual(post.body.transition, { id: "31" });
+    assert.equal(post.body.update.comment[0].add.body.type, "doc");
+    assert.deepEqual(res, { key: "P-1", transition: "Finish", fromStatus: "In Progress", toStatus: "Done", url: "https://example.atlassian.net/browse/P-1" });
+  });
+
+  it("lists available transitions when none match", async () => {
+    responder = (c) =>
+      c.url.pathname.endsWith("/transitions")
+        ? { body: { transitions: [{ id: "11", name: "Back to do", to: { name: "To Do" } }] } }
+        : { body: { fields: { status: { name: "In Progress" } } } };
+    await assert.rejects(jira.transitionIssue(client, { issueKey: "P-1", to: "Blocked" }), /Available: "Back to do" → To Do \(id 11\)/);
+    assert.equal(calls.filter((c) => c.method === "POST").length, 0);
+  });
+
   it("adds a comment as ADF", async () => {
     responder = () => ({ status: 201, body: { id: "555" } });
     const res = await jira.addComment(client, { issueKey: "P-1", body: "hi" });
@@ -205,6 +229,7 @@ describe("mcp server", () => {
       "jira_edit_comment",
       "jira_edit_issue",
       "jira_link_issues",
+      "jira_transition_issue",
     ]);
 
     responder = () => ({ status: 201, body: { id: "1", key: "P-1" } });

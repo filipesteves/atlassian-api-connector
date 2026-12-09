@@ -2,6 +2,7 @@
 
 A small local MCP server for **creating and editing** Jira and Confluence Cloud content through the Atlassian REST API.
 It runs next to the official Atlassian (Rovo) connector. The official connector does search and reads. This one does writes.
+Changes made through the REST API are recorded under your own account, without the "Claude with …" attribution the official connector adds.
 
 The server sends Claude a routing instruction ("writes here, reads there"). To make the split reliable, also block the
 official connector's write tools (see [Enforcing the split](#enforcing-the-split)).
@@ -11,8 +12,9 @@ official connector's write tools (see [Enforcing the split](#enforcing-the-split
 | Tool | What it does |
 |---|---|
 | `jira_create_issue` | Create a task/bug/story/epic/sub-task (`parentKey` for sub-tasks and epic children), with labels, priority, assignee and custom fields (`extraFields`) |
-| `jira_edit_issue` | Edit summary, description (replace/append/prepend), labels (set or add/remove), priority, assignee (or unassign), parent and custom fields. Status transitions are out of scope |
+| `jira_edit_issue` | Edit summary, description (replace/append/prepend), labels (set or add/remove), priority, assignee (or unassign), parent and custom fields. Status changes use `jira_transition_issue` |
 | `jira_add_comment` / `jira_edit_comment` | Add or replace issue comments |
+| `jira_transition_issue` | Move an issue to another status, by target status name, transition name or ID, optionally with a comment and fields the transition screen requires. It reports the status before and after |
 | `jira_link_issues` | `fromIssueKey <outward phrase> toIssueKey`, e.g. "PROJ-1 blocks PROJ-2". It reports back the link as Jira recorded it |
 | `confluence_create_page` / `confluence_update_page` | Create a page (optionally under a parent page or folder, or as a draft), and update its title or body (replace/append/prepend). The version number is handled automatically |
 | `confluence_create_blog_post` / `confluence_update_blog_post` | Same, for blog posts |
@@ -23,7 +25,7 @@ official connector's write tools (see [Enforcing the split](#enforcing-the-split
 Bodies are **Markdown by default**, converted to Atlassian Document Format with [marklassian](https://github.com/jamsinclair/marklassian).
 You can also pass raw ADF (`format: "adf"`), or for Confluence `storage` (XHTML) or `wiki` markup.
 
-Not included on purpose: deletes, status transitions, attachments, moving pages, and inline (highlight) comments.
+Not included on purpose: deletes, attachments, moving pages, and inline (highlight) comments.
 
 ## Setup
 
@@ -94,7 +96,8 @@ The prefix shown is for the claude.ai Atlassian connector. If you installed Atla
       "mcp__claude_ai_Atlassian__editJiraIssue",
       "mcp__claude_ai_Atlassian__addOrEditJiraIssueComment",
       "mcp__claude_ai_Atlassian__createConfluenceContent",
-      "mcp__claude_ai_Atlassian__updateConfluenceContent"
+      "mcp__claude_ai_Atlassian__updateConfluenceContent",
+      "mcp__claude_ai_Atlassian__transitionJiraIssue"
     ]
   }
 }
@@ -103,4 +106,4 @@ The prefix shown is for the claude.ai Atlassian connector. If you installed Atla
 `mcp__claude_ai_Atlassian__executeWrite` is the official connector's generic write tool. Deny it too if you want *no* writes
 through the official connector. Note that this also blocks writes this connector doesn't cover (e.g. worklogs, JSM, Goals).
 
-**Claude Desktop**: open the Atlassian plugin → **Permissions** tab and set these to **Blocked**: Create Jira issue, Edit Jira issue, Add or edit Jira issue comment, Create Confluence content, Update Confluence content. Leave the read tools allowed.
+**Claude Desktop**: open the Atlassian plugin → **Permissions** tab and set these to **Blocked**: Create Jira issue, Edit Jira issue, Add or edit Jira issue comment, Transition Jira issue, Create Confluence content, Update Confluence content. Leave the read tools allowed.

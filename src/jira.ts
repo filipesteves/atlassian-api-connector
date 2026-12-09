@@ -133,6 +133,53 @@ export async function editComment(
   };
 }
 
+interface Transition {
+  id: string;
+  name: string;
+  to?: { id: string; name: string };
+}
+
+/**
+ * Moves an issue through its workflow. `to` may be a transition ID, a transition name
+ * (e.g. "Start progress") or a target status name (e.g. "In Review"), matched case-insensitively.
+ */
+export async function transitionIssue(
+  client: AtlassianClient,
+  input: { issueKey: string; to: string; comment?: string; commentFormat?: JiraFormat; extraFields?: Record<string, unknown> },
+) {
+  const key = enc(input.issueKey);
+  const before = await client.get<{ fields: { status: { name: string } } }>(`/rest/api/3/issue/${key}`, { fields: "status" });
+  const { transitions } = await client.get<{ transitions: Transition[] }>(`/rest/api/3/issue/${key}/transitions`);
+
+  const want = input.to.trim().toLowerCase();
+  const match =
+    transitions.find((t) => t.id === input.to.trim()) ??
+    transitions.find((t) => t.name.toLowerCase() === want) ??
+    transitions.find((t) => t.to?.name.toLowerCase() === want);
+  if (!match) {
+    const options = transitions.map((t) => `"${t.name}" → ${t.to?.name ?? "?"} (id ${t.id})`).join("; ");
+    throw new Error(
+      `No transition matching "${input.to}" from status "${before.fields.status.name}". Available: ${options || "none"}`,
+    );
+  }
+
+  const body: Record<string, unknown> = { transition: { id: match.id } };
+  if (input.extraFields && Object.keys(input.extraFields).length) body.fields = input.extraFields;
+  if (input.comment) {
+    body.update = { comment: [{ add: { body: toAdf(input.comment, input.commentFormat ?? "markdown") } }] };
+  }
+  await client.post(`/rest/api/3/issue/${key}/transitions`, body);
+
+  const after = await client.get<{ fields: { status: { name: string } } }>(`/rest/api/3/issue/${key}`, { fields: "status" });
+  return {
+    key: input.issueKey,
+    transition: match.name,
+    fromStatus: before.fields.status.name,
+    toStatus: after.fields.status.name,
+    url: `${client.config.siteUrl}/browse/${input.issueKey}`,
+  };
+}
+
 /**
  * Links two issues so that Jira reads "<fromIssueKey> <link type's outward phrase> <toIssueKey>",
  * e.g. "PROJ-1 blocks PROJ-2" for type "Blocks". Done as an issue edit on fromIssueKey, where

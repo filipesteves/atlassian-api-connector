@@ -13,9 +13,10 @@ import * as jira from "./jira.js";
 const INSTRUCTIONS = `Write-only companion to the official Atlassian (Rovo) MCP connector, using the Atlassian Cloud REST API.
 
 ROUTING RULE:
-- Use THIS server for every create or edit in Jira or Confluence: issues, issue comments, issue links, pages, blog posts, folders, whiteboards, page comments.
-- Do NOT use the official Atlassian connector's write tools (createJiraIssue, editJiraIssue, addOrEditJiraIssueComment, createConfluenceContent, updateConfluenceContent, or executeWrite for creates/edits).
-- Use the official Atlassian connector for everything else: search, reading issues/pages, JQL/CQL, looking up account IDs, space IDs, issue types, field IDs, transitions.
+- Use THIS server for every create or edit in Jira or Confluence: issues, issue comments, issue links, status transitions, pages, blog posts, folders, whiteboards, page comments.
+- Changes made here are recorded under the user's own Atlassian account, with no Claude attribution. That is why the user wants writes to go through here.
+- Do NOT use the official Atlassian connector's write tools (createJiraIssue, editJiraIssue, addOrEditJiraIssueComment, transitionJiraIssue, createConfluenceContent, updateConfluenceContent, or executeWrite for creates/edits).
+- Use the official Atlassian connector for everything else: search, reading issues/pages, JQL/CQL, looking up account IDs, space IDs, issue types and field IDs.
 
 Bodies default to Markdown and are converted to Atlassian Document Format. Use format "adf" to send raw ADF JSON, or (Confluence only) "storage"/"wiki".
 Updating a Confluence page with bodyMode "replace" overwrites the whole body. To keep existing content (macros, layouts), use bodyMode "append"/"prepend" or send the full storage-format body.`;
@@ -90,7 +91,7 @@ export function buildServer(client: AtlassianClient): McpServer {
     {
       title: "Edit Jira issue",
       description:
-        "Edit fields of an existing Jira issue: summary, description (replace/append/prepend), labels, priority, assignee, parent, custom fields. Does not change status (no transitions).",
+        "Edit fields of an existing Jira issue: summary, description (replace/append/prepend), labels, priority, assignee, parent, custom fields. To change status, use jira_transition_issue.",
       inputSchema: {
         issueKey: z.string(),
         summary: z.string().optional(),
@@ -130,6 +131,24 @@ export function buildServer(client: AtlassianClient): McpServer {
       annotations: EDIT,
     },
     wrap((a) => jira.editComment(client, a)),
+  );
+
+  server.registerTool(
+    "jira_transition_issue",
+    {
+      title: "Transition Jira issue",
+      description:
+        'Move a Jira issue to another status. `to` can be a target status name (e.g. "In Review", "Done"), a transition name (e.g. "Start progress") or a transition ID. If nothing matches, the error lists the transitions available from the current status. Returns the status before and after.',
+      inputSchema: {
+        issueKey: z.string(),
+        to: z.string().describe("Target status name, transition name or transition ID"),
+        comment: z.string().optional().describe("Optional comment to add with the transition"),
+        commentFormat: jiraFormat,
+        extraFields: extraFields.describe('Fields the transition screen requires, e.g. {"resolution": {"name": "Done"}}'),
+      },
+      annotations: EDIT,
+    },
+    wrap((a) => jira.transitionIssue(client, a)),
   );
 
   server.registerTool(
