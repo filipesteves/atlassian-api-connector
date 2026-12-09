@@ -37,16 +37,18 @@ npm run build
 npm test          # offline tests with a stubbed fetch
 ```
 
-### 1. Store your API token in the macOS Keychain
+### 1. Store your API token
 
-Copy the token to your clipboard, then run this in your own terminal. Only the literal `$(pbpaste)` goes into your shell history, never the token:
+**macOS:** keep it in the Keychain. Copy the token to your clipboard, then run this in your own terminal. Only the literal `$(pbpaste)` goes into your shell history, never the token:
 
 ```sh
 security add-generic-password -U -s atlassian-api-connector -a YOUR_ATLASSIAN_EMAIL -w "$(pbpaste)"
 ```
 
 Don't use the interactive prompt (`-w` with no value). It silently cuts input off at 128 characters, and Atlassian tokens are longer than that.
-(You can set `ATLASSIAN_API_TOKEN` in the environment instead. If both exist, the env var wins.)
+**Other systems, or if you prefer:** set `ATLASSIAN_API_TOKEN` in the server's environment instead. If both exist, the env var wins.
+
+Create a regular (unscoped) API token at <https://id.atlassian.com/manage-profile/security/api-tokens>. Scoped tokens only work through the `api.atlassian.com` gateway, which this connector doesn't use.
 
 ### 2. Check the credentials (read-only)
 
@@ -65,8 +67,8 @@ claude mcp add atlassian-api --scope user \
 
 ### 3b. Claude Desktop
 
-Add this to `~/Library/Application Support/Claude/claude_desktop_config.json`, then restart Claude Desktop.
-Use an absolute path to `node`, because Desktop doesn't use your shell's `PATH`:
+Add this to `claude_desktop_config.json` (on macOS: `~/Library/Application Support/Claude/`), then restart Claude Desktop.
+Use an absolute path to `node` (find it with `which node`), because Desktop doesn't use your shell's `PATH`:
 
 ```json
 {
@@ -107,3 +109,7 @@ The prefix shown is for the claude.ai Atlassian connector. If you installed Atla
 through the official connector. Note that this also blocks writes this connector doesn't cover (e.g. worklogs, JSM, Goals).
 
 **Claude Desktop**: open the Atlassian plugin → **Permissions** tab and set these to **Blocked**: Create Jira issue, Edit Jira issue, Add or edit Jira issue comment, Transition Jira issue, Create Confluence content, Update Confluence content. Leave the read tools allowed.
+
+## License
+
+[MIT](LICENSE)
