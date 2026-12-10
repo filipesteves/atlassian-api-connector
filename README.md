@@ -1,5 +1,7 @@
 # atlassian-api-connector
 
+[![CI](https://github.com/filipesteves/atlassian-api-connector/actions/workflows/ci.yml/badge.svg)](https://github.com/filipesteves/atlassian-api-connector/actions/workflows/ci.yml)
+
 A small local MCP server for **creating and editing** Jira and Confluence Cloud content through the Atlassian REST API.
 It runs next to the official Atlassian (Rovo) connector. The official connector does search and reads. This one does writes.
 Changes made through the REST API are recorded under your own account, without the "Claude with …" attribution the official connector adds.
